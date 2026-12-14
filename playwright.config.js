@@ -1,5 +1,5 @@
-
 import { defineConfig, devices } from '@playwright/test';
+import 'dotenv/config';
 
 export default defineConfig({
   testDir: './tests',
@@ -11,6 +11,7 @@ export default defineConfig({
   reporter: 'html',
 
   use: {
+    baseURL: process.env.BASE_URL,
     ...devices['Desktop Chrome'],
     headless: false,
     screenshot: 'only-on-failure',

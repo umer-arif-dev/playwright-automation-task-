@@ -1,77 +1,71 @@
 
+
 const { test, expect } = require('@playwright/test');
+const { login } = require('./helpers/loginHelper');
 
-test('Add Patient and Update Patient', async ({ page }) => {
+test('Create and Update Patient', async ({ page }) => {
 
-  // Step 1: Login
-  await page.goto('https://admin.staging.migranium.com/sign-in');
+  // Test data (written once, used everywhere)
+  const email = 'playwright@gmail.com';
+  const updatedEmail = 'patientupdated@gmail.com';
+  const updatedFirstName = 'patient';
+  const updatedLastName = 'isupdated';
 
-  await page.locator('#email').fill('testw3154@gmail.com');
-  await page.locator('#password').fill('Test1234@');
-
-  await page.getByRole('button', { name: 'Sign in' }).click();
-
-  await expect(page).toHaveURL('https://admin.staging.migranium.com/');
+  // Step 1: Login (from helper)
+  await login(page);
 
   // Step 2: Open Patients Page
-  await page.goto('https://admin.staging.migranium.com/dashboard/patients');
+  await page.goto('/dashboard/patients');
 
-  // Step 3: Create Patient
+  // Step 3: Create the patient this test will update
   await page.getByTestId('patients-on-confirm-button').click();
 
   await page.getByTestId('patients-first-name-input').fill('playwright');
   await page.getByTestId('patients-last-name-input').fill('migranium');
-  await page.getByTestId('patients-email-input').fill('playwright@gmail.com');
+  await page.getByTestId('patients-email-input').fill(email);
 
   await page.getByTestId('patients-saving-button').click();
 
   // Step 4: Click Done
   const doneButton = page.getByTestId('patients-handle-done-button');
-
   await expect(doneButton).toBeVisible();
   await doneButton.click();
 
-  // Step 5: Search Created Patient
+  // Step 5: Search the patient and click Edit
   const searchField = page.getByTestId('patients-input');
-
   await expect(searchField).toBeVisible();
-  await searchField.fill('playwright@gmail.com');
+  await searchField.fill(email);
 
-  // Step 6: Verify Patient Found
-  await expect(page.getByText('playwright@gmail.com')).toBeVisible();
-
-  // Step 7: Find Patient Row and Click Edit
-  const patientRow = page.getByTestId(/^row-/).filter({
-    hasText: 'playwright@gmail.com'
-  });
-
+  const patientRow = page.getByTestId(/^row-/).filter({ hasText: email });
   await expect(patientRow).toBeVisible();
+  await patientRow.getByTestId('patients-handle-edit-patient-button').click();
 
-  const editButton = patientRow.getByTestId(
-    'patients-handle-edit-patient-button'
-  );
+  // Step 6: Update Patient Details
+  await page.getByTestId('patients-first-name-input').fill(updatedFirstName);
+  await page.getByTestId('patients-last-name-input').fill(updatedLastName);
+  await page.getByTestId('patients-email-input').fill(updatedEmail);
 
-  await editButton.click();
+  await page.getByTestId('patients-handle-submit-button-edit-patient-sheet').click();
 
-  // Step 8: Update Patient Details
-  await page.getByTestId('patients-first-name-input').fill('Updated');
-  await page.getByTestId('patients-last-name-input').fill('Patient');
-  await page.getByTestId('patients-email-input').fill('updated@gmail.com');
-
-  // Step 9: Save Updated Patient
-  await page.getByTestId(
-    'patients-handle-submit-button-edit-patient-sheet'
-  ).click();
-
-  // Step 10: Search Updated Patient
+  // Step 7: Search and verify the updated patient
   await searchField.fill('');
-  await searchField.fill('updated@gmail.com');
+  await searchField.fill(updatedEmail);
 
-  // Step 11: Verify Updated Patient
-  const updatedPatientRow = page.getByTestId(/^row-/).filter({
-    hasText: 'updated@gmail.com'
-  });
-
+  const updatedPatientRow = page.getByTestId(/^row-/).filter({ hasText: updatedEmail });
   await expect(updatedPatientRow).toBeVisible();
+  await expect(updatedPatientRow).toContainText(updatedFirstName);
+  await expect(updatedPatientRow).toContainText(updatedLastName);
+
+  // Step 8: Delete the patient
+  await updatedPatientRow.getByTestId('patients-handle-delete-patient-button').click();
+
+  const confirmDeleteButton = page.getByTestId('confirmation-modal-confirm-button');
+  await expect(confirmDeleteButton).toBeVisible();
+  await confirmDeleteButton.click();
+
+  // Step 9: Search again and verify the patient is deleted
+  await searchField.fill('');
+  await searchField.fill(updatedEmail);
+  await expect(updatedPatientRow).toHaveCount(0);
 
 });
